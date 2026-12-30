@@ -6,6 +6,7 @@ type CapturedRequest = {
   model: string;
   prompt: string;
   system?: string;
+  maxTokens?: number;
   timeoutMs?: number;
 };
 
@@ -33,7 +34,8 @@ test('增强：读输入条文本、调用当前会话模型、保存第 1 版�
   expect(requests[0].system ?? '').toContain('结构化任务说明');
   expect(requests[0].prompt).toContain('帮我写个脚本把桌面截图自动归档');
   expect(requests[0].prompt).not.toContain('上一版增强结果');
-  expect(requests[0].timeoutMs).toBe(120000);
+  expect(requests[0].maxTokens).toBe(16000);
+  expect(requests[0].timeoutMs).toBe(180000);
   expect(site.state().status).toBe('done');
   const versions = versionsOf(site.state());
   expect(versions.length).toBe(1);
@@ -446,10 +448,14 @@ test('清空输入条：同时清空右侧结果、补充条目并回到空闲�
       supplements: ['补充 A'],
       error: '旧错误',
       paneOpen: true,
+      expanded: true,
     },
   });
   expect(find(site, { key: 'adopt' })).toBeDefined();
+  expect(find(site, { key: 'collapse-input' })).toBeDefined();
   await press(site, { key: 'clear-input' });
+  expect(site.state().expanded).toBe(false);
+  expect(find(site, { key: 'collapse-input' })).not.toBeDefined();
   expect(site.state().input).toBe('');
   expect(site.state().status).toBe('idle');
   expect(site.state().original).toBe('');
@@ -485,6 +491,41 @@ test('输入条填入按钮：只有当前输入与历史版本是同一任务�
   await press(site, { key: 'source-0' }, '写一个日记');
   expect(find(site, { key: 'adopt' })).toBeDefined();
   expect(find(site, { key: 'retry' })).toBeDefined();
+});
+
+test('大段输入：显示展开/收起按钮，展开后输入框切成多行', async () => {
+  const long = '把下面这段需求整理成结构化任务说明：' + '收集并对比三个方案的优缺点、成本与风险。'.repeat(4);
+  const short = await mount({ register, site: 'above-prompt', state: { input: '写一个日记' } });
+  expect(find(short, { key: 'expand-input' })).not.toBeDefined();
+  const site = await mount({ register, site: 'above-prompt', state: { input: long } });
+  expect(find(site, { key: 'expand-input' })).toBeDefined();
+  expect(find(site, { key: 'collapse-input' })).not.toBeDefined();
+  const single = find(site, { key: 'source-0' });
+  if (single && single.node.type === 'Input') expect(single.node.props.rows).toBe(1);
+  await press(site, { key: 'expand-input' });
+  expect(site.state().expanded).toBe(true);
+  const multi = find(site, { key: 'source-0' });
+  if (multi && multi.node.type === 'Input') expect(multi.node.props.rows).toBe(6);
+  expect(find(site, { key: 'expand-input' })).not.toBeDefined();
+  expect(find(site, { key: 'collapse-input' })).toBeDefined();
+  await press(site, { key: 'collapse-input' });
+  expect(site.state().expanded).toBe(false);
+  expect(find(site, { key: 'expand-input' })).toBeDefined();
+  const collapsed = find(site, { key: 'source-0' });
+  if (collapsed && collapsed.node.type === 'Input') expect(collapsed.node.props.rows).toBe(1);
+});
+
+test('模型只返回思考没有正文：提示输出长度用尽并保留失败状态', async () => {
+  const site = await mount({
+    register,
+    site: 'above-prompt',
+    state: { input: '把这段超长需求补全' },
+    model: async () => ({ isAnswered: false, reason: 'empty-reply' }),
+  });
+  await press(site, { key: 'enhance' });
+  expect(site.state().status).toBe('error');
+  expect(String(site.state().error)).toContain('输出长度用尽');
+  expect(find(site, { key: 'failed' })).toBeDefined();
 });
 
 test('结果面板：底部显示如何停用这个功能的提示', async () => {

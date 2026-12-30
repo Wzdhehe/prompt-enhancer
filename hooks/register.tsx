@@ -13,6 +13,13 @@ export { state } from './state';
 
 const PANE_ID = 'enhancer';
 
+// Output budget for one enhance call. The host caps maxTokens at the model's own limit.
+const MODEL_MAX_TOKENS = 16000;
+const MODEL_TIMEOUT_MS = 180000;
+// Show the expand toggle once the prompt no longer fits comfortably on one line.
+const LONG_INPUT_LENGTH = 40;
+const EXPANDED_ROWS = 6;
+
 const ENHANCE_SYSTEM = [
   '你是一个提示词增强助手：把用户给出的简短、口语化需求补全成结构化任务说明，交给 AI 助手直接执行。',
   '',
@@ -27,8 +34,9 @@ const ENHANCE_SYSTEM = [
 ].join('\n');
 
 const REASON_TEXT: Record<string, string> = {
-  'empty-reply': '模型返回了空内容，请重试。',
-  timeout: '模型响应超时（已等待 2 分钟），请重试。',
+  'empty-reply':
+    '模型只输出了思考过程、没给出正文（输出长度用尽），请重试；输入较长时可以先精简再试。',
+  timeout: `模型响应超时（已等待 ${MODEL_TIMEOUT_MS / 60000} 分钟），请重试。`,
   aborted: '增强请求已取消。',
   'model-unavailable': '当前会话的模型暂不可用，暂时无法增强。',
   'provider-error': '模型服务返回了错误，请稍后重试。',
@@ -84,6 +92,9 @@ export const register: Register = (on) => {
     const versions = ctx.state.get('versions') as VersionRecord[];
     const paneOpen = ctx.state.get('paneOpen');
     const inputRev = Number(ctx.state.get('inputRev')) || 0;
+    const expanded = ctx.state.get('expanded');
+    const longInput = input.length > LONG_INPUT_LENGTH || /[\r\n]/.test(input);
+    const canExpand = longInput || expanded;
     const hasVersions = versions.length > 0;
     const retrying = input.trim() === original && hasVersions;
     const done = status === 'done' && hasVersions;
@@ -105,48 +116,52 @@ export const register: Register = (on) => {
       children: [
         Box({
           key: 'source-wrap',
-          position: 'relative',
           direction: 'row',
           grow: true,
           align: 'center',
+          gap: '2',
           children: [
             Input({
               key: `source-${inputRev}`,
               value: input,
               grow: true,
+              rows: expanded ? EXPANDED_ROWS : 1,
               placeholder: '输入简单提示词，点「增强」补全成结构化任务说明',
               onInput: (value) => ctx.state.set('input', value),
             }),
             input.length > 0
-              ? Box({
-                  key: 'clear-wrap',
-                  position: 'absolute',
-                  right: 6,
-                  top: 0,
-                  bottom: 0,
-                  align: 'center',
-                  justify: 'center',
-                  zIndex: 1,
-                  children: Button({
-                    key: 'clear-input',
-                    role: 'dismiss',
-                    label: '清空输入',
-                    onPress: async () => {
-                      const seq = Number(ctx.state.get('runSeq')) || 0;
-                      const rev = Number(ctx.state.get('inputRev')) || 0;
-                      await ctx.state.set('runSeq', seq + 1);
-                      await ctx.state.set('input', '');
-                      await ctx.state.set('inputRev', rev + 1);
-                      await ctx.state.set('status', 'idle');
-                      await ctx.state.set('original', '');
-                      await ctx.state.set('versions', [] as VersionRecord[]);
-                      await ctx.state.set('currentIndex', 0);
-                      await ctx.state.set('supplements', [] as string[]);
-                      await ctx.state.set('pendingOriginal', '');
-                      await ctx.state.set('pendingSupplements', [] as string[]);
-                      await ctx.state.set('error', '');
-                    },
-                  }),
+              ? Button({
+                  key: 'clear-input',
+                  label: '清空',
+                  icon: 'close',
+                  variant: 'plain',
+                  onPress: async () => {
+                    const seq = Number(ctx.state.get('runSeq')) || 0;
+                    const rev = Number(ctx.state.get('inputRev')) || 0;
+                    await ctx.state.set('runSeq', seq + 1);
+                    await ctx.state.set('input', '');
+                    await ctx.state.set('inputRev', rev + 1);
+                    await ctx.state.set('expanded', false);
+                    await ctx.state.set('status', 'idle');
+                    await ctx.state.set('original', '');
+                    await ctx.state.set('versions', [] as VersionRecord[]);
+                    await ctx.state.set('currentIndex', 0);
+                    await ctx.state.set('supplements', [] as string[]);
+                    await ctx.state.set('pendingOriginal', '');
+                    await ctx.state.set('pendingSupplements', [] as string[]);
+                    await ctx.state.set('error', '');
+                  },
+                })
+              : undefined,
+            canExpand
+              ? Button({
+                  key: expanded ? 'collapse-input' : 'expand-input',
+                  label: expanded ? '收起' : '展开',
+                  icon: expanded ? 'chevron-down' : 'chevron-right',
+                  variant: 'plain',
+                  onPress: async () => {
+                    await ctx.state.set('expanded', !ctx.state.get('expanded'));
+                  },
                 })
               : undefined,
           ],
@@ -190,8 +205,8 @@ export const register: Register = (on) => {
                     model: ctx.session.model,
                     system: ENHANCE_SYSTEM,
                     prompt: buildPrompt(source, previous, supplements),
-                    maxTokens: 2000,
-                    timeoutMs: 120000,
+                    maxTokens: MODEL_MAX_TOKENS,
+                    timeoutMs: MODEL_TIMEOUT_MS,
                   });
                 } catch (error) {
                   if (ctx.state.get('runSeq') !== token) return;
@@ -324,8 +339,8 @@ export const register: Register = (on) => {
           model: ctx.session.model,
           system: ENHANCE_SYSTEM,
           prompt: buildPrompt(source, previous, items),
-          maxTokens: 2000,
-          timeoutMs: 120000,
+          maxTokens: MODEL_MAX_TOKENS,
+          timeoutMs: MODEL_TIMEOUT_MS,
         });
       } catch (caught) {
         if (ctx.state.get('runSeq') !== token) return;

@@ -25,7 +25,11 @@ a new version.
 
 - **Status band** (`above-prompt` site): an input for the short prompt, the **增强 / 换一版 / 重试**
   button (a spinner while a request runs), **填入输入框** while the band still holds the prompt that
-  was enhanced, an in-input clear button when the input is not empty, and **打开面板 / 关闭面板**.
+  was enhanced, a **清空** button when the input is not empty, **展开 / 收起** for long prompts, and
+  **打开面板 / 关闭面板**.
+- **Long prompts**: when the input is longer than 40 characters or contains a line break, an
+  **展开** button switches the band input to a six-line editor (it scrolls inside); **收起** returns
+  it to one line. Clearing the input collapses it again.
 - **Side panel** (`pane` site, id `enhancer`, tab title 提示词增强): the original prompt, the
   enhanced Markdown result, version buttons (第 N 版) with the selected version highlighted,
   **填入输入框**, and the **补充信息** list.
@@ -43,7 +47,8 @@ a new version.
 - MiniMax Code Desktop with Plugin Extension support, running in a local main-window conversation.
   Extensions run only in the desktop app on the computer where they are installed.
 - The current session model: each enhance request calls `ctx.model.complete` once with the session
-  model (max 2000 output tokens, 120 s timeout) and uses your account's model quota.
+  model (requests up to 16000 output tokens, capped by the host at the model's own output limit;
+  180 s timeout) and uses your account's model quota.
 - No extra executables, MCP servers, API keys, or accounts are required.
 
 ## Network and data
@@ -75,7 +80,7 @@ whose `hooks` entry points to `hooks/hooks.json` (`{ "modules": ["./register.tsx
 hooks/hooks.json              declares the extension module
 hooks/register.tsx            above-prompt band and side panel
 hooks/state.ts                session state shape
-hooks/register.test.tsx       19 host-run tests
+hooks/register.test.tsx       21 host-run tests
 icon.png
 ```
 
