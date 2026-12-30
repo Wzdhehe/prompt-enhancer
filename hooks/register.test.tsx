@@ -473,24 +473,27 @@ test('清空输入条：同时清空右侧结果、补充条目并回到空闲�
   }
 });
 
-test('输入条填入按钮：只有当前输入与历史版本是同一任务时才显示', async () => {
+test('输入条：填入与面板开关按钮保留在操作行，同一任务时主按钮为换一版', async () => {
   const site = await mount({
     register,
     site: 'above-prompt',
     state: {
-      input: '',
+      input: '写一个日记',
       status: 'done',
       original: '写一个日记',
       versions: [{ text: '## 目标\n写日记', supplements: [] }],
       currentIndex: 0,
+      paneOpen: true,
     },
   });
-  expect(find(site, { key: 'adopt' })).not.toBeDefined();
-  expect(find(site, { key: 'retry' })).not.toBeDefined();
-  expect(find(site, { key: 'enhance' })).toBeDefined();
-  await press(site, { key: 'source-0' }, '写一个日记');
-  expect(find(site, { key: 'adopt' })).toBeDefined();
   expect(find(site, { key: 'retry' })).toBeDefined();
+  expect(find(site, { key: 'adopt' })).toBeDefined();
+  expect(find(site, { key: 'close-pane' })).toBeDefined();
+  expect(find(site, { key: 'clear-input' })).toBeDefined();
+  expect(find(site, { key: 'enhance' })).not.toBeDefined();
+  await press(site, { key: 'close-pane' });
+  expect(site.state().paneOpen).toBe(false);
+  expect(find(site, { key: 'open-pane' })).toBeDefined();
 });
 
 test('大段输入：显示展开/收起按钮，展开后输入框切成多行', async () => {

@@ -23,10 +23,12 @@ a new version.
 
 ## Features
 
-- **Status band** (`above-prompt` site): an input for the short prompt, the **增强 / 换一版 / 重试**
-  button (a spinner while a request runs), **填入输入框** while the band still holds the prompt that
-  was enhanced, a **清空** button when the input is not empty, **展开 / 收起** for long prompts, and
-  **打开面板 / 关闭面板**.
+- **Status band** (`above-prompt` site), two compact rows: the prompt input spans the full band
+  width on its own row (one line collapsed, six lines when expanded), and the second row shows the
+  name 提示词增强 on the left with **清空** (when the input is not empty), **展开 / 收起** (for long
+  prompts), **填入输入框** (while the band still holds the prompt that was enhanced),
+  **打开面板 / 关闭面板**, and the main **增强 / 换一版 / 重试** button on the right (a spinner while
+  a request runs). The buttons never squeeze the input.
 - **Long prompts**: when the input is longer than 40 characters or contains a line break, an
   **展开** button switches the band input to a six-line editor (it scrolls inside); **收起** returns
   it to one line. Clearing the input collapses it again.

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.2
+
+- Reworked the status band into two compact rows so the prompt input is never squeezed by the
+  action buttons: the input spans the full band width on its own row (one line collapsed, six
+  lines when expanded), and the second row shows the 提示词增强 label on the left with 清空,
+  展开/收起, 填入输入框, 关闭面板/打开面板, and the main 增强/换一版/重试 button on the right.
+- The band keeps 填入输入框 and 关闭面板/打开面板 alongside 清空 and 展开/收起; 填入输入框 remains
+  available in the side panel as well.
+- 21 host-run tests in `hooks/register.test.tsx`.
+
 ## 0.5.1
 
 Fixes from the first public release feedback:
